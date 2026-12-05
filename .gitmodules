@@ -1,0 +1,4 @@
+[submodule "vendor/tree-sitter-mond"]
+	path = vendor/tree-sitter-mond
+	url = https://github.com/benjaminjellis/tree-sitter-mond.git
+	branch = main

@@ -1,0 +1,41 @@
+name: Test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        neovim: [v0.11.5, stable]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vendor/tree-sitter-mond/package-lock.json
+      # The committed parser was generated with CLI 0.27 (ABI 15).
+      - run: npm install --no-save --package-lock=false tree-sitter-cli@0.27.0
+        working-directory: vendor/tree-sitter-mond
+      - run: npm run generate && git diff --exit-code -- src
+        working-directory: vendor/tree-sitter-mond
+      - run: npm test
+        working-directory: vendor/tree-sitter-mond
+      - name: Install Neovim
+        env:
+          NVIM_VERSION: ${{ matrix.neovim }}
+        run: |
+          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-x86_64.tar.gz" -o "$RUNNER_TEMP/nvim.tar.gz"
+          tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Test first-use parser build and highlighting
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/mond-data
+          XDG_STATE_HOME: ${{ runner.temp }}/mond-state
+        run: nvim --headless -u NONE -i NONE -l tests/nvim.lua
+      - name: Test missing tools and recovery
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/mond-missing-tools-data
+          XDG_STATE_HOME: ${{ runner.temp }}/mond-missing-tools-state
+        run: nvim --headless -u NONE -i NONE -l tests/failures.lua
